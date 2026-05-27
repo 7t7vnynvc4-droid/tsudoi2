@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="お金カウンター">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e"  media="(prefers-color-scheme: dark)">
+<title>お金カウンター</title>
+<style>
+/* =====================================================
+   CSS変数
+   ===================================================== */
+:root {
+  --bg:        #f2f2f7;
+  --card:      #ffffff;
+  --label:     #1c1c1e;
+  --sub:       #6e6e73;
+  --accent:    #007aff;
+  --accentbg:  rgba(0,122,255,0.10);
+  --red:       #ff3b30;
+  --green:     #34c759;
+  --divider:   rgba(60,60,67,0.20);
+  --shadow:    0 1px 3px rgba(0,0,0,0.09);
+  --cellbg:    #f2f2f7;
+  --sheetbg:   #ffffff;
+  --sheetbdr:  rgba(60,60,67,0.16);
+  --backdrop:  rgba(0,0,0,0.35);
+  --modalbg:   #ffffff;
+  --r:         12px;
+  --rSm:       9px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:       #1c1c1e;
+    --card:     #2c2c2e;
+    --label:    #ffffff;
+    --sub:      rgba(235,235,245,0.55);
+    --accent:   #0a84ff;
+    --accentbg: rgba(10,132,255,0.18);
+    --red:      #ff453a;
+    --green:    #30d158;
+    --divider:  rgba(84,84,88,0.60);
+    --shadow:   0 1px 4px rgba(0,0,0,0.35);
+    --cellbg:   #3a3a3c;
+    --sheetbg:  #2c2c2e;
+    --sheetbdr: rgba(84,84,88,0.60);
+    --backdrop: rgba(0,0,0,0.60);
+    --modalbg:  #2c2c2e;
+  }
+}
+
+/* =====================================================
+   ベース
+   ===================================================== */
+*,*::before,*::after {
+  box-sizing: border-box; margin: 0; padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+html { height: 100%; }
+body {
+  min-height: 100%;
+  background: var(--bg); color: var(--label);
+  font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  padding-top:    env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left:   env(safe-area-inset-left);
+  padding-right:  env(safe-area-inset-right);
+  overflow-x: hidden;
+}
+button { cursor: pointer; border: none; background: none; font-family: inherit; }
+
+/* =====================================================
+   ヘッダー（コンパクト）
+   ===================================================== */
+.hdr {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--card);
+  border-bottom: 1px solid var(--divider);
+  display: flex; align-items: center; justify-content: center;
+  height: 44px;
+}
+.hdr h1 { font-size: 16px; font-weight: 700; letter-spacing: -.2px; }
+
+/* =====================================================
+   メインラッパー
+   ===================================================== */
+.main { padding: 8px 8px 6px; }
+
+/* =====================================================
+   帳簿エリア（タップで下シート）
+   ===================================================== */
+.ledger-card {
+  background: var(--card);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  display: flex; align-items: center;
+  padding: 0 14px;
+  height: 46px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+  transition: background .12s;
+  gap: 6px;
+}
+.ledger-card:active { background: var(--accentbg); }
+.ledger-lbl {
+  font-size: 12px; font-weight: 600; color: var(--sub);
+  white-space: nowrap;
+}
+.ledger-sep { color: var(--divider); font-size: 14px; }
+.ledger-yen { font-size: 15px; font-weight: 600; color: var(--sub); }
+.ledger-num {
+  flex: 1;
+  font-size: 20px; font-weight: 700; color: var(--label);
+  letter-spacing: -.4px;
+}
+.ledger-num.empty { color: var(--sub); font-weight: 400; font-size: 16px; }
+.ledger-chev { font-size: 14px; color: var(--sub); opacity: .7; }
+
+/* =====================================================
+   3列グリッド（金種一覧）
+   ===================================================== */
+.grid3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 7px;
+}
+.col-card {
+  background: var(--card);
+  border-radius: var(--r);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.col-head {
+  background: var(--accent); color: #fff;
+  text-align: center;
+  font-size: 11px; font-weight: 700;
+  padding: 5px 0; letter-spacing: .5px;
+}
+
+/* ── 金種セル ── */
+.dcell {
+  padding: 7px 6px 6px;
+  border-bottom: 1px solid var(--divider);
+  cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+  transition: background .10s;
+  -webkit-tap-highlight-color: transparent;
+}
+.dcell:last-child { border-bottom: none; }
+.dcell:active { background: var(--accentbg); }
+
+.dcell-lbl {
+  font-size: 10px; font-weight: 600; color: var(--sub);
+  text-align: center; margin-bottom: 4px;
+  letter-spacing: -.1px;
+}
+.dcell-body {
+  background: var(--cellbg); border-radius: var(--rSm);
+  padding: 7px 4px 6px;
+  border: 1.5px solid transparent;
+  transition: border-color .12s;
+  text-align: center;
+}
+.dcell:active .dcell-body { border-color: var(--accent); }
+
+.dcell-num {
+  display: block;
+  font-size: 26px; font-weight: 700; color: var(--label);
+  line-height: 1; letter-spacing: -.5px;
+}
+.dcell-unit {
+  display: block;
+  font-size: 10px; color: var(--sub); margin-top: 1px;
+}
+.dcell-sub {
+  display: block;
+  font-size: 9px; font-weight: 600; color: var(--accent);
+  margin-top: 3px; min-height: 11px;
+  letter-spacing: -.1px; line-height: 1.2;
+}
+
+/* =====================================================
+   サマリーバー（コンパクト横並び）
+   ===================================================== */
+.summary-bar {
+  margin-top: 8px;
+  background: var(--card);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  overflow: hidden;
+}
+.sitem {
+  padding: 8px 8px 9px;
+  border-right: 1px solid var(--divider);
+  text-align: center;
+}
+.sitem:last-child { border-right: none; }
+.sitem-lbl {
+  font-size: 9px; font-weight: 600; color: var(--sub);
+  letter-spacing: .2px; margin-bottom: 3px;
+  white-space: nowrap;
+}
+.sitem-val {
+  font-size: 15px; font-weight: 700; color: var(--label);
+  letter-spacing: -.4px; line-height: 1;
+}
+/* 差異セル */
+.sitem-diff .sitem-val { font-size: 16px; font-weight: 800; }
+.sitem-diff .sitem-val.pos { color: var(--accent); }
+.sitem-diff .sitem-val.neg { color: var(--red); }
+.sitem-diff .sitem-val.zero { color: var(--green); }
+
+/* =====================================================
+   リセットボタン
+   ===================================================== */
+.reset-wrap { margin: 7px 8px 10px; }
+.reset-btn {
+  width: 100%; height: 40px; border-radius: 10px;
+  background: var(--card); color: var(--red);
+  font-size: 14px; font-weight: 600;
+  box-shadow: var(--shadow);
+  transition: opacity .14s;
+}
+.reset-btn:active { opacity: .55; }
+
+/* =====================================================
+   入力シート（枚数 & 帳簿 共通）
+   ===================================================== */
+.overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: var(--backdrop);
+  opacity: 0; pointer-events: none;
+  transition: opacity .22s ease;
+}
+.overlay.open { opacity: 1; pointer-events: auto; }
+
+.sheet {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 101;
+  background: var(--sheetbg);
+  border-radius: 20px 20px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  transform: translateY(102%);
+  transition: transform .26s cubic-bezier(.32,.72,0,1);
+  touch-action: none;   /* スクロール競合防止 */
+  will-change: transform;
+}
+.sheet.open { transform: translateY(0); }
+
+/* ハンドル */
+.sh-handle {
+  width: 36px; height: 5px; border-radius: 3px;
+  background: var(--divider); margin: 9px auto 0;
+}
+
+/* ツールバー */
+.sh-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 16px 8px;
+  border-bottom: 1px solid var(--sheetbdr);
+}
+.sh-title { font-size: 15px; font-weight: 600; color: var(--label); }
+.sh-cancel, .sh-done {
+  font-size: 15px; padding: 4px 2px; min-width: 56px;
+}
+.sh-cancel { color: var(--sub); text-align: left; }
+.sh-done   { color: var(--accent); font-weight: 700; text-align: right; }
+.sh-cancel:active, .sh-done:active { opacity: .5; }
+
+/* 数値表示 */
+.sh-display-area {
+  padding: 14px 24px 6px;
+  display: flex; align-items: baseline;
+  justify-content: center; gap: 4px;
+}
+.sh-prefix {
+  font-size: 22px; font-weight: 600; color: var(--sub);
+  flex-shrink: 0;
+}
+.sh-num {
+  font-size: 48px; font-weight: 700; color: var(--label);
+  letter-spacing: -2px; line-height: 1;
+  min-width: 60px; text-align: right;
+}
+.sh-num.ph { color: var(--sub); opacity: .4; font-weight: 400; }
+.sh-suffix {
+  font-size: 18px; font-weight: 600; color: var(--sub);
+  flex-shrink: 0; padding-bottom: 4px;
+}
+
+/* 小計プレビュー */
+.sh-preview {
+  text-align: center;
+  font-size: 13px; font-weight: 600; color: var(--accent);
+  min-height: 28px; padding: 2px 16px 6px;
+  letter-spacing: -.2px;
+}
+
+/* テンキー */
+.numpad {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1px; background: var(--divider);
+  border-top: 1px solid var(--sheetbdr);
+  overflow: hidden;
+}
+.nk {
+  background: var(--sheetbg);
+  height: 58px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 400; color: var(--label);
+  user-select: none; -webkit-user-select: none;
+  cursor: pointer;
+  transition: background .07s;
+  -webkit-tap-highlight-color: transparent;
+}
+.nk.active-key { background: var(--cellbg); }
+.nk.del  { font-size: 19px; color: var(--sub); }
+.nk.dbl  { font-size: 20px; }
+.nk.clr  { font-size: 13px; font-weight: 700; color: var(--red); }
+
+/* =====================================================
+   確認モーダル
+   ===================================================== */
+.modal-ov {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.36);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .18s ease;
+}
+.modal-ov.open { opacity: 1; pointer-events: auto; }
+.modal-box {
+  background: var(--modalbg); border-radius: 14px;
+  width: 100%; max-width: 270px; overflow: hidden;
+  transform: scale(.88);
+  transition: transform .20s cubic-bezier(.34,1.56,.64,1);
+}
+.modal-ov.open .modal-box { transform: scale(1); }
+.modal-body  { padding: 18px 16px 14px; text-align: center; }
+.modal-title { font-size: 16px; font-weight: 700; color: var(--label); margin-bottom: 4px; }
+.modal-msg   { font-size: 13px; color: var(--sub); line-height: 1.5; }
+.modal-acts  { display: flex; border-top: 1px solid var(--divider); }
+.modal-acts button {
+  flex: 1; height: 44px; font-size: 16px;
+  transition: background .10s;
+}
+.modal-acts button:active { background: var(--cellbg); }
+.modal-cancel { color: var(--accent); border-right: 1px solid var(--divider); }
+.modal-ok     { color: var(--red); font-weight: 700; }
+
+/* =====================================================
+   アニメーション
+   ===================================================== */
+@keyframes bump {
+  0%  { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100%{ transform: scale(1); }
+}
+.bump { animation: bump .16s ease-out; }
+</style>
+</head>
+<body>
+
+<!-- ▼ ヘッダー -->
+<header class="hdr">
+  <h1>💴 お金カウンター</h1>
+</header>
+
+<!-- ▼ メイン -->
+<div class="main">
+
+  <!-- 帳簿残高タップエリア -->
+  <div class="ledger-card" id="ledgerCard">
+    <span class="ledger-lbl">帳簿残額</span>
+    <span class="ledger-sep">｜</span>
+    <span class="ledger-yen">¥</span>
+    <span class="ledger-num empty" id="ledgerDisp">未入力</span>
+    <span class="ledger-chev">›</span>
+  </div>
+
+  <!-- 3列グリッド -->
+  <div class="grid3">
+    <!-- 1列目: 紙幣 -->
+    <div class="col-card">
+      <div class="col-head">紙 幣</div>
+      <div id="col0"></div>
+    </div>
+    <!-- 2列目: 高額硬貨 -->
+    <div class="col-card">
+      <div class="col-head">硬貨（高）</div>
+      <div id="col1"></div>
+    </div>
+    <!-- 3列目: 低額硬貨 -->
+    <div class="col-card">
+      <div class="col-head">硬貨（低）</div>
+      <div id="col2"></div>
+    </div>
+  </div>
+
+  <!-- サマリーバー -->
+  <div class="summary-bar">
+    <div class="sitem">
+      <div class="sitem-lbl">カウント合計</div>
+      <div class="sitem-val" id="totalVal">¥0</div>
+    </div>
+    <div class="sitem">
+      <div class="sitem-lbl">帳簿残額</div>
+      <div class="sitem-val" id="ledgerVal">¥0</div>
+    </div>
+    <div class="sitem sitem-diff">
+      <div class="sitem-lbl">差 異</div>
+      <div class="sitem-val zero" id="diffVal">±0</div>
+    </div>
+  </div>
+
+</div><!-- /.main -->
+
+<!-- リセット -->
+<div class="reset-wrap">
+  <button class="reset-btn" id="resetBtn">すべてリセット</button>
+</div>
+
+
+<!-- =====================================================
+     入力シート（枚数・帳簿 共通）
+     ===================================================== -->
+<div class="overlay" id="overlay"></div>
+<div class="sheet" id="sheet">
+  <div class="sh-handle"></div>
+  <div class="sh-toolbar">
+    <button class="sh-cancel" id="shCancel">キャンセル</button>
+    <span   class="sh-title"  id="shTitle">枚数を入力</span>
+    <button class="sh-done"   id="shDone">決 定</button>
+  </div>
+
+  <!-- 数値表示 -->
+  <div class="sh-display-area">
+    <span class="sh-prefix" id="shPrefix"></span>
+    <span class="sh-num ph" id="shNum">0</span>
+    <span class="sh-suffix" id="shSuffix">枚</span>
+  </div>
+
+  <!-- 小計プレビュー -->
+  <div class="sh-preview" id="shPreview"></div>
+
+  <!-- テンキー -->
+  <div class="numpad" id="numpad">
+    <div class="nk" data-k="1">1</div>
+    <div class="nk" data-k="2">2</div>
+    <div class="nk" data-k="3">3</div>
+    <div class="nk" data-k="4">4</div>
+    <div class="nk" data-k="5">5</div>
+    <div class="nk" data-k="6">6</div>
+    <div class="nk" data-k="7">7</div>
+    <div class="nk" data-k="8">8</div>
+    <div class="nk" data-k="9">9</div>
+    <div class="nk clr" data-k="clr">CLR</div>
+    <div class="nk" data-k="0">0</div>
+    <div class="nk del" data-k="del">⌫</div>
+  </div>
+</div>
+
+
+<!-- =====================================================
+     確認モーダル
+     ===================================================== -->
+<div class="modal-ov" id="modalOv">
+  <div class="modal-box">
+    <div class="modal-body">
+      <div class="modal-title" id="modalTitle">リセットの確認</div>
+      <div class="modal-msg"   id="modalMsg">すべての枚数と帳簿残額をリセットします。</div>
+    </div>
+    <div class="modal-acts">
+      <button class="modal-cancel" id="modalCancel">キャンセル</button>
+      <button class="modal-ok"     id="modalOk">リセット</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+/* =====================================================
+   金種定義 — 3列構成
+   col0: 紙幣  col1: 高額硬貨  col2: 低額硬貨
+   ===================================================== */
+const COLS = [
+  [
+    { value: 10000, label: '10,000円' },
+    { value:  5000, label:  '5,000円' },
+    { value:  1000, label:  '1,000円' },
+  ],
+  [
+    { value: 500, label: '500円' },
+    { value: 100, label: '100円' },
+    { value:  50, label:  '50円' },
+  ],
+  [
+    { value:  10, label:  '10円' },
+    { value:   5, label:   '5円' },
+    { value:   1, label:   '1円' },
+  ],
+];
+const ALL = COLS.flat();
+
+/* =====================================================
+   定数・状態
+   ===================================================== */
+const MAX_COUNT  = 999;    // 枚数上限
+const MAX_LEDGER = 9999999;// 帳簿残高上限
+const STORE_KEY  = 'okane-v4';
+
+const counts = {};
+let   ledger = 0;
+ALL.forEach(d => { counts[d.value] = 0; });
+
+/* =====================================================
+   localStorage
+   ===================================================== */
+function saveState() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      counts: Object.fromEntries(ALL.map(d => [d.value, counts[d.value]])),
+      ledger,
+    }));
+  } catch(_) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.counts) {
+      ALL.forEach(d => {
+        const v = parseInt(data.counts[d.value], 10);
+        if (!isNaN(v) && v >= 0) counts[d.value] = v;
+      });
+    }
+    if (typeof data.ledger === 'number' && data.ledger >= 0) {
+      ledger = data.ledger;
+    }
+  } catch(_) {}
+}
+
+/* =====================================================
+   画面更新
+   ===================================================== */
+function refreshCell(value, bump) {
+  const c   = counts[value];
+  const el  = document.getElementById('cnt-' + value);
+  const sub = document.getElementById('sub-' + value);
+  if (!el) return;
+  if (bump) {
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  }
+  el.textContent = c;
+  if (sub) {
+    sub.textContent = c > 0
+      ? value.toLocaleString('ja-JP') + '×' + c
+        + '=¥' + (value * c).toLocaleString('ja-JP')
+      : '';
+  }
+}
+
+function recalc() {
+  let total = 0;
+  ALL.forEach(d => { total += d.value * counts[d.value]; });
+  const diff = total - ledger;
+
+  document.getElementById('totalVal').textContent = '¥' + total.toLocaleString('ja-JP');
+  document.getElementById('ledgerVal').textContent = '¥' + ledger.toLocaleString('ja-JP');
+
+  /* 帳簿カード表示 */
+  const dispEl = document.getElementById('ledgerDisp');
+  if (ledger > 0) {
+    dispEl.textContent = ledger.toLocaleString('ja-JP');
+    dispEl.classList.remove('empty');
+  } else {
+    dispEl.textContent = '未入力';
+    dispEl.classList.add('empty');
+  }
+
+  /* 差異 */
+  const dEl = document.getElementById('diffVal');
+  if (diff > 0) {
+    dEl.textContent = '+' + diff.toLocaleString('ja-JP');
+    dEl.className = 'sitem-val pos';
+  } else if (diff < 0) {
+    dEl.textContent = diff.toLocaleString('ja-JP');
+    dEl.className = 'sitem-val neg';
+  } else {
+    dEl.textContent = '±0';
+    dEl.className = 'sitem-val zero';
+  }
+}
+
+/* =====================================================
+   金種セル DOM 生成
+   ===================================================== */
+function buildCols() {
+  COLS.forEach((list, ci) => {
+    const wrap = document.getElementById('col' + ci);
+    list.forEach(d => {
+      const cell = document.createElement('div');
+      cell.className = 'dcell';
+      cell.innerHTML =
+        '<div class="dcell-lbl">' + d.label + '</div>' +
+        '<div class="dcell-body">' +
+          '<span class="dcell-num" id="cnt-' + d.value + '">0</span>' +
+          '<span class="dcell-unit">枚</span>' +
+          '<span class="dcell-sub" id="sub-' + d.value + '"></span>' +
+        '</div>';
+      cell.addEventListener('click', () => openSheet('count', d));
+      wrap.appendChild(cell);
+    });
+  });
+}
+
+/* =====================================================
+   入力シート（枚数 & 帳簿 共通）
+   ===================================================== */
+const overlay  = document.getElementById('overlay');
+const sheet    = document.getElementById('sheet');
+const shTitle  = document.getElementById('shTitle');
+const shPrefix = document.getElementById('shPrefix');
+const shNum    = document.getElementById('shNum');
+const shSuffix = document.getElementById('shSuffix');
+const shPrev   = document.getElementById('shPreview');
+
+let shMode  = 'count'; // 'count' | 'ledger'
+let shDenom = null;    // 枚数モード時の金種
+let shStr   = '';      // 入力中文字列
+
+function openSheet(mode, denom) {
+  shMode  = mode;
+  shDenom = denom || null;
+
+  if (mode === 'count') {
+    shTitle.textContent  = denom.label + ' の枚数';
+    shPrefix.textContent = '';
+    shSuffix.textContent = '枚';
+    shStr = counts[denom.value] > 0 ? String(counts[denom.value]) : '';
+  } else {
+    shTitle.textContent  = '帳簿残額を入力';
+    shPrefix.textContent = '¥';
+    shSuffix.textContent = '';
+    shStr = ledger > 0 ? String(ledger) : '';
+  }
+  updateShDisplay();
+  overlay.classList.add('open');
+  sheet.classList.add('open');
+}
+
+function closeSheet(apply) {
+  if (apply) {
+    const num = shStr === '' ? 0 : parseInt(shStr, 10);
+    if (shMode === 'count' && shDenom) {
+      counts[shDenom.value] = Math.min(num, MAX_COUNT);
+      refreshCell(shDenom.value, true);
+    } else {
+      ledger = Math.min(num, MAX_LEDGER);
+    }
+    recalc();
+    saveState();
+  }
+  overlay.classList.remove('open');
+  sheet.classList.remove('open');
+  shStr   = '';
+  shDenom = null;
+}
+
+function updateShDisplay() {
+  const num = shStr === '' ? 0 : parseInt(shStr, 10);
+
+  if (shStr === '') {
+    shNum.textContent = '0';
+    shNum.classList.add('ph');
+  } else {
+    shNum.textContent = num.toLocaleString('ja-JP');
+    shNum.classList.remove('ph');
+  }
+
+  /* 小計プレビュー（枚数モードのみ） */
+  if (shMode === 'count' && shDenom && num > 0) {
+    shPrev.textContent =
+      shDenom.value.toLocaleString('ja-JP') + ' × ' + num +
+      ' = ¥' + (shDenom.value * num).toLocaleString('ja-JP');
+  } else {
+    shPrev.textContent = '';
+  }
+}
+
+/* テンキー入力ロジック */
+function numInput(key) {
+  const maxVal = shMode === 'count' ? MAX_COUNT : MAX_LEDGER;
+
+  if (key === 'clr') {
+    shStr = '';
+  } else if (key === 'del') {
+    shStr = shStr.slice(0, -1);
+  } else {
+    /* 先頭0の扱い */
+    const next = (shStr === '0' || shStr === '')
+      ? (key === '0' ? '' : key)   /* '0' 単独ならクリア扱い */
+      : shStr + key;
+    if (next !== '' && parseInt(next, 10) > maxVal) return;
+    shStr = next;
+  }
+  updateShDisplay();
+}
+
+/* テンキーイベント — touchstart ベース（iPhone Safari安定） */
+const numpad = document.getElementById('numpad');
+
+numpad.addEventListener('touchstart', e => {
+  e.preventDefault(); /* スクロール・長押し誤爆防止 */
+  const nk = e.target.closest('.nk');
+  if (!nk) return;
+  nk.classList.add('active-key');
+  numInput(nk.dataset.k);
+}, { passive: false });
+
+numpad.addEventListener('touchend', e => {
+  e.preventDefault();
+  const nk = e.target.closest('.nk');
+  if (nk) nk.classList.remove('active-key');
+}, { passive: false });
+
+numpad.addEventListener('touchcancel', e => {
+  document.querySelectorAll('.nk.active-key')
+    .forEach(el => el.classList.remove('active-key'));
+}, { passive: true });
+
+/* デスクトップ確認用（pointer） */
+numpad.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
+  const nk = e.target.closest('.nk');
+  if (!nk) return;
+  e.preventDefault();
+  numInput(nk.dataset.k);
+}, { passive: false });
+
+/* ツールバーボタン */
+document.getElementById('shCancel').addEventListener('click', () => closeSheet(false));
+document.getElementById('shDone').addEventListener('click',   () => closeSheet(true));
+overlay.addEventListener('click', () => closeSheet(false));
+
+/* 帳簿カード */
+document.getElementById('ledgerCard').addEventListener('click', () => openSheet('ledger'));
+
+/* =====================================================
+   確認モーダル
+   ===================================================== */
+function showConfirm(title, msg, onOk) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalMsg').textContent   = msg;
+  const ov  = document.getElementById('modalOv');
+  const ok  = document.getElementById('modalOk');
+  const cnl = document.getElementById('modalCancel');
+  ov.classList.add('open');
+  function cleanup() {
+    ov.classList.remove('open');
+    ok.removeEventListener('click', doOk);
+    cnl.removeEventListener('click', doCancel);
+  }
+  function doOk()     { cleanup(); onOk(); }
+  function doCancel() { cleanup(); }
+  ok.addEventListener('click', doOk);
+  cnl.addEventListener('click', doCancel);
+}
+
+/* =====================================================
+   リセット
+   ===================================================== */
+function doReset() {
+  ALL.forEach(d => { counts[d.value] = 0; refreshCell(d.value, false); });
+  ledger = 0;
+  recalc();
+  saveState();
+}
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  showConfirm('リセットの確認', 'すべての枚数と帳簿残額をリセットします。', doReset);
+});
+
+/* =====================================================
+   初期化
+   ===================================================== */
+function init() {
+  loadState();
+  buildCols();
+  ALL.forEach(d => refreshCell(d.value, false));
+  recalc();
+}
+
+init();
+</script>
+</body>
+</html>
